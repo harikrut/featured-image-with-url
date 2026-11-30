@@ -3,7 +3,7 @@
  * Plugin Name:       Featured Image with URL
  * Plugin URI:        https://wordpress.org/plugins/featured-image-with-url/
  * Description:       This plugin allows to use an external URL Images as Featured Image for your post types. Includes support for Product Gallery (WooCommerce).
- * Version:           1.0.7
+ * Version:           1.0.8
  * Author:            Harikrut Technolab
  * Author URI:        https://www.harikrut.com/
  * License:           GPL-2.0+
@@ -11,7 +11,7 @@
  * Text Domain:       featured-image-with-url
  * Requires at least: 6.0
  * Requires PHP:      7.4
- * Tested up to:      7.1
+ * Tested up to:      7.2
  *
  * @package     HARIKRUTFIWU
  * @author      Harikrut Technolab <harikruttech@gmail.com>
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 // Plugin version.
 if ( ! defined( 'HARIKRUTFIWU_VERSION' ) ) {
-	define( 'HARIKRUTFIWU_VERSION', '1.0.7' );
+	define( 'HARIKRUTFIWU_VERSION', '1.0.8' );
 }
 
 // Plugin folder Path.

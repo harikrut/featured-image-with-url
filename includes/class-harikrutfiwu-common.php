@@ -584,8 +584,25 @@ class HARIKRUTFIWU_Common {
 		}
 
 		global $harikrutfiwu;
-		// Product Variation Image.
 		$variation_image = $harikrutfiwu->admin->harikrutfiwu_get_image_meta( $variation_id, true );
+		if ( empty( $variation_image['img_url'] ) && isset( $value['image'] ) ) {
+			// View context can return the parent's image ID even when this variation has no image.
+			if ( $variation->get_image_id( 'edit' ) || ! empty( $value['gallery_images_html'] ) || $this->harikrutfiwu_is_disallow_posttype( 'product' ) ) {
+				return $value;
+			}
+
+			$parent_id       = $variable_product->get_id();
+			$variation_image = $harikrutfiwu->admin->harikrutfiwu_get_image_meta( $parent_id, true );
+			if ( ! empty( $variation_image['img_url'] ) ) {
+				$value['image_id']         = $parent_id;
+				$value['image']['alt']     = $variation_image['img_alt'] ?? '';
+				$value['image']['title']   = '';
+				$value['image']['caption'] = '';
+				$value['image']['srcset']  = false;
+				$value['image']['sizes']   = false;
+			}
+		}
+
 		if ( isset( $variation_image['img_url'] ) && ! empty( $variation_image['img_url'] ) && isset( $value['image'] ) ) {
 			$image_url = $variation_image['img_url'];
 			$width     = ( isset( $variation_image['width'] ) && ! empty( $variation_image['width'] ) ) ? $variation_image['width'] : '';

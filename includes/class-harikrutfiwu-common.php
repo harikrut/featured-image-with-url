@@ -39,6 +39,7 @@ class HARIKRUTFIWU_Common {
 
 			// Product Variation image Support.
 			add_filter( 'woocommerce_available_variation', array( $this, 'harikrutfiwu_woocommerce_available_variation' ), 99, 3 );
+			add_filter( 'render_block_woocommerce/product-gallery', array( $this, 'harikrutfiwu_product_gallery_variation_fallback' ), 10, 3 );
 		}
 
 		// Add WooCommerce Product listable Thumbnail Support for Woo 3.5 or greater.
@@ -630,6 +631,59 @@ class HARIKRUTFIWU_Common {
 			$value['image']['src_h'] = $height;
 		}
 		return $value;
+	}
+
+	/**
+	 * Restore the parent's external image in the Product Gallery block on variation selection.
+	 *
+	 * @param string   $block_content Rendered gallery markup.
+	 * @param array    $parsed_block  Parsed block data.
+	 * @param WP_Block $block         Block instance.
+	 * @return string
+	 */
+	public function harikrutfiwu_product_gallery_variation_fallback( $block_content, $parsed_block, $block ) {
+		$product_id = (int) ( $block->context['postId'] ?? 0 );
+		if ( ! $product_id || ! function_exists( 'wp_interactivity_config' ) || $this->harikrutfiwu_is_disallow_posttype( 'product' ) ) {
+			return $block_content;
+		}
+
+		$gallery = wp_interactivity_config( 'woocommerce' )['products'][ $product_id ] ?? array();
+		if ( empty( $gallery['variations'] ) || (int) ( $gallery['image_ids'][0] ?? 0 ) !== $product_id ) {
+			return $block_content;
+		}
+
+		global $harikrutfiwu;
+		$parent_image = $harikrutfiwu->admin->harikrutfiwu_get_image_meta( $product_id );
+		if ( empty( $parent_image['img_url'] ) ) {
+			return $block_content;
+		}
+
+		// WooCommerce builds this list separately from woocommerce_available_variation.
+		$fallbacks = array();
+		foreach ( $gallery['variations'] as $variation_id => $images ) {
+			if ( (int) ( $images['image_id'] ?? 0 ) === $product_id ) {
+				continue;
+			}
+
+			$variation = wc_get_product( $variation_id );
+			if ( ! $variation instanceof WC_Product_Variation || $variation->get_image_id( 'edit' ) || $variation->get_gallery_image_ids() ) {
+				continue;
+			}
+
+			$variation_image = $harikrutfiwu->admin->harikrutfiwu_get_image_meta( $variation_id );
+			if ( empty( $variation_image['img_url'] ) ) {
+				$fallbacks[ $variation_id ] = array(
+					'image_id'  => $product_id,
+					'image_ids' => $gallery['image_ids'],
+				);
+			}
+		}
+
+		if ( $fallbacks ) {
+			wp_interactivity_config( 'woocommerce', array( 'products' => array( $product_id => array( 'variations' => $fallbacks ) ) ) );
+		}
+
+		return $block_content;
 	}
 
 	/**

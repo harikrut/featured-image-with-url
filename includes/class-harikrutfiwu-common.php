@@ -21,6 +21,27 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class HARIKRUTFIWU_Common {
 	/**
+	 * Numeric IDs assigned to external gallery images during this request.
+	 *
+	 * @var array
+	 */
+	private $gallery_image_ids = array();
+
+	/**
+	 * External gallery image keys indexed by their temporary numeric IDs.
+	 *
+	 * @var array
+	 */
+	private $gallery_image_keys = array();
+
+	/**
+	 * Next candidate for an ID that fits in both PHP and the browser.
+	 *
+	 * @var int
+	 */
+	private $next_gallery_image_id = 2147483647;
+
+	/**
 	 * Initialize the class and set its properties.
 	 *
 	 * @since    1.0.0
@@ -313,12 +334,12 @@ class HARIKRUTFIWU_Common {
 	}
 
 	/**
-	 * Get fake product gallary ids if url gallery values are there.
+	 * Provide numeric gallery IDs that WooCommerce can resolve to external images.
 	 *
-	 * @param  string $value   Default product gallery ids.
+	 * @param  array  $value   Default product gallery IDs.
 	 * @param  object $product WC Product.
 	 *
-	 * @return bool|array|string $value modified gallary ids.
+	 * @return array
 	 */
 	public function harikrutfiwu_set_customized_gallary_ids( $value, $product ) {
 
@@ -332,12 +353,23 @@ class HARIKRUTFIWU_Common {
 		}
 		$gallery_images = $this->harikrutfiwu_get_wcgallary_meta( $product_id );
 		if ( ! empty( $gallery_images ) ) {
-			$i = 0;
-			foreach ( $gallery_images as $gallery_image ) {
-				$gallery_ids[] = '_harikrutfiwu_wcgallary__' . $i . '__' . $product_id;
-				$i++;
+			$gallery_ids = array();
+			foreach ( $gallery_images as $index => $gallery_image ) {
+				if ( empty( $gallery_image['url'] ) ) {
+					continue;
+				}
+				$image_key = '_harikrutfiwu_wcgallary__' . $index . '__' . $product_id;
+				if ( ! isset( $this->gallery_image_ids[ $image_key ] ) ) {
+					// WooCommerce normalizes these IDs to integers. Reserve an unused post ID.
+					do {
+						$image_id = $this->next_gallery_image_id--;
+					} while ( get_post( $image_id ) );
+					$this->gallery_image_ids[ $image_key ] = $image_id;
+					$this->gallery_image_keys[ $image_id ] = $image_key;
+				}
+				$gallery_ids[] = $this->gallery_image_ids[ $image_key ];
 			}
-			return $gallery_ids;
+			return $gallery_ids ? $gallery_ids : $value;
 		}
 		return $value;
 	}
@@ -355,6 +387,7 @@ class HARIKRUTFIWU_Common {
 	 */
 	public function harikrutfiwu_replace_attachment_image_src( $image, $attachment_id, $size, $icon ) {
 		global $harikrutfiwu;
+		$attachment_id = $this->gallery_image_keys[ $attachment_id ] ?? $attachment_id;
 		if ( false !== strpos( $attachment_id, '_harikrutfiwu_wcgallary' ) ) {
 			$attachment = explode( '__', $attachment_id );
 			$image_num  = $attachment[1];
@@ -634,7 +667,7 @@ class HARIKRUTFIWU_Common {
 	}
 
 	/**
-	 * Restore the parent's external image in the Product Gallery block on variation selection.
+	 * Keep the parent's external images available in the Product Gallery block on variation selection.
 	 *
 	 * @param string   $block_content Rendered gallery markup.
 	 * @param array    $parsed_block  Parsed block data.
@@ -648,34 +681,38 @@ class HARIKRUTFIWU_Common {
 		}
 
 		$gallery = wp_interactivity_config( 'woocommerce' )['products'][ $product_id ] ?? array();
-		if ( empty( $gallery['variations'] ) || (int) ( $gallery['image_ids'][0] ?? 0 ) !== $product_id ) {
+		if ( empty( $gallery['variations'] ) || empty( $gallery['image_ids'] ) ) {
 			return $block_content;
 		}
 
 		global $harikrutfiwu;
-		$parent_image = $harikrutfiwu->admin->harikrutfiwu_get_image_meta( $product_id );
-		if ( empty( $parent_image['img_url'] ) ) {
+		$parent_image      = $harikrutfiwu->admin->harikrutfiwu_get_image_meta( $product_id );
+		$default_image_id  = (int) $gallery['image_ids'][0];
+		$external_gallery  = array_intersect( $gallery['image_ids'], array_keys( $this->gallery_image_keys ) );
+		$external_featured = $default_image_id === $product_id && ! empty( $parent_image['img_url'] );
+		if ( ! $external_featured && ! $external_gallery ) {
 			return $block_content;
 		}
 
 		// WooCommerce builds this list separately from woocommerce_available_variation.
 		$fallbacks = array();
 		foreach ( $gallery['variations'] as $variation_id => $images ) {
-			if ( (int) ( $images['image_id'] ?? 0 ) === $product_id ) {
-				continue;
-			}
-
 			$variation = wc_get_product( $variation_id );
-			if ( ! $variation instanceof WC_Product_Variation || $variation->get_image_id( 'edit' ) || $variation->get_gallery_image_ids() ) {
+			if ( ! $variation instanceof WC_Product_Variation || $variation->get_gallery_image_ids() ) {
 				continue;
 			}
 
 			$variation_image = $harikrutfiwu->admin->harikrutfiwu_get_image_meta( $variation_id );
-			if ( empty( $variation_image['img_url'] ) ) {
+			if ( ! empty( $variation_image['img_url'] ) ) {
+				continue;
+			}
+			if ( ! $variation->get_image_id( 'edit' ) ) {
 				$fallbacks[ $variation_id ] = array(
-					'image_id'  => $product_id,
+					'image_id'  => $default_image_id,
 					'image_ids' => $gallery['image_ids'],
 				);
+			} elseif ( $external_gallery && ! empty( $images['image_ids'] ) ) {
+				$fallbacks[ $variation_id ]['image_ids'] = array_values( array_unique( array_merge( $images['image_ids'], $external_gallery ) ) );
 			}
 		}
 

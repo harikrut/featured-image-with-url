@@ -297,7 +297,7 @@ class HARIKRUTFIWU_Admin {
 						'height'  => isset( $imagesize[1] ) ? $imagesize[1] : '',
 					);
 					update_post_meta( $post_id, $this->image_meta_url, $image_url );
-					$image_meta = $image_url;
+					$image_meta = array_merge( $image_meta, $image_url );
 				}
 			}
 		}

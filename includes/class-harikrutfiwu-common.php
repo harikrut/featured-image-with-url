@@ -42,6 +42,20 @@ class HARIKRUTFIWU_Common {
 	private $next_gallery_image_id = 2147483647;
 
 	/**
+	 * Highest post ID in the database, read once per request.
+	 *
+	 * @var int|null
+	 */
+	private $highest_post_id = null;
+
+	/**
+	 * Whether external images are reported through WooCommerce image IDs.
+	 *
+	 * @var bool
+	 */
+	private $use_external_image_ids = true;
+
+	/**
 	 * Initialize the class and set its properties.
 	 *
 	 * @since    1.0.0
@@ -90,6 +104,9 @@ class HARIKRUTFIWU_Common {
 	 */
 	public function harikrutfiwu_woocommerce_36_support( $value, $product ) {
 		global $harikrutfiwu;
+		if ( ! $this->use_external_image_ids ) {
+			return $value;
+		}
 		$product_id = $product->get_id();
 		if ( ! empty( $product_id ) && ! empty( $harikrutfiwu ) ) {
 			$post_type  = get_post_type( $product_id );
@@ -279,7 +296,7 @@ class HARIKRUTFIWU_Common {
 			return $value;
 		}
 
-		if ( '_thumbnail_id' === $meta_key ) {
+		if ( '_thumbnail_id' === $meta_key && $this->use_external_image_ids ) {
 			$image_data = $harikrutfiwu->admin->harikrutfiwu_get_image_meta( $object_id );
 			if ( isset( $image_data['img_url'] ) && ! empty( $image_data['img_url'] ) ) {
 				if ( 'product_variation' === $post_type ) {
@@ -487,7 +504,7 @@ class HARIKRUTFIWU_Common {
 	 */
 	public function harikrutfiwu_set_customized_gallary_ids( $value, $product ) {
 
-		if ( $this->harikrutfiwu_is_disallow_posttype( 'product' ) ) {
+		if ( ! $this->use_external_image_ids || $this->harikrutfiwu_is_disallow_posttype( 'product' ) ) {
 			return $value;
 		}
 
@@ -505,9 +522,7 @@ class HARIKRUTFIWU_Common {
 				$image_key = '_harikrutfiwu_wcgallary__' . $index . '__' . $product_id;
 				if ( ! isset( $this->gallery_image_ids[ $image_key ] ) ) {
 					// WooCommerce normalizes these IDs to integers. Reserve an unused post ID.
-					do {
-						$image_id = $this->next_gallery_image_id--;
-					} while ( get_post( $image_id ) );
+					$image_id                              = $this->harikrutfiwu_reserve_gallery_image_id();
 					$this->gallery_image_ids[ $image_key ] = $image_id;
 					$this->gallery_image_keys[ $image_id ] = $image_key;
 				}
@@ -516,6 +531,40 @@ class HARIKRUTFIWU_Common {
 			return $gallery_ids ? $gallery_ids : $value;
 		}
 		return $value;
+	}
+
+	/**
+	 * Reserve a numeric ID that no post uses, counting down from the largest 32-bit integer.
+	 *
+	 * Reads the highest post ID once per request instead of looking up every candidate ID,
+	 * because WordPress does not cache lookups of posts that do not exist.
+	 *
+	 * @return int
+	 */
+	private function harikrutfiwu_reserve_gallery_image_id() {
+		global $wpdb;
+		if ( null === $this->highest_post_id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One indexed lookup per request; the result is kept on this object.
+			$this->highest_post_id = (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts}" );
+		}
+		do {
+			$image_id = $this->next_gallery_image_id--;
+		} while ( $image_id <= $this->highest_post_id && get_post( $image_id ) );
+		return $image_id;
+	}
+
+	/**
+	 * Turn reporting external images through WooCommerce image IDs on or off.
+	 *
+	 * While it is off, products report only their Media Library featured and gallery image IDs.
+	 *
+	 * @param bool $enabled Whether to report external images through image IDs.
+	 * @return bool The previous setting.
+	 */
+	public function harikrutfiwu_use_external_image_ids( $enabled ) {
+		$previous                     = $this->use_external_image_ids;
+		$this->use_external_image_ids = (bool) $enabled;
+		return $previous;
 	}
 
 	/**

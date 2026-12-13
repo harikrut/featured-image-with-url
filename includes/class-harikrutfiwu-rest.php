@@ -18,6 +18,18 @@ class HARIKRUTFIWU_REST {
 	const GALLERY_FIELD = 'gallery_image_urls';
 
 	/**
+	 * WooCommerce product routes whose `images` field must list only Media Library attachments.
+	 */
+	const NATIVE_IMAGES_ROUTE = '#^/wc/v[1-3]/products(?:/\d+(?:/duplicate)?|/batch)?/?$#';
+
+	/**
+	 * Previous external image ID state, indexed by the request that changed it.
+	 *
+	 * @var array
+	 */
+	private $suspended_requests = array();
+
+	/**
 	 * Register the WooCommerce REST hooks.
 	 */
 	public function __construct() {
@@ -27,6 +39,13 @@ class HARIKRUTFIWU_REST {
 		add_filter( 'woocommerce_rest_prepare_product', array( $this, 'prepare_response' ), 10, 3 );
 		add_filter( 'woocommerce_rest_pre_insert_product', array( $this, 'prepare_legacy_product' ), 10, 2 );
 		add_filter( 'rest_request_after_callbacks', array( $this, 'prepare_store_api_response' ), 10, 3 );
+
+		// The fields are registered for the product type, so the core /wp/v2/product route exposes them too.
+		add_filter( 'rest_prepare_product', array( $this, 'prepare_response' ), 10, 3 );
+		add_action( 'rest_after_insert_product', array( $this, 'save_core_product_fields' ), 10, 2 );
+
+		add_filter( 'rest_request_before_callbacks', array( $this, 'use_native_image_ids' ), 10, 3 );
+		add_filter( 'rest_request_after_callbacks', array( $this, 'restore_external_image_ids' ), 10, 3 );
 	}
 
 	/**
@@ -82,7 +101,67 @@ class HARIKRUTFIWU_REST {
 	}
 
 	/**
-	 * Expose both fields in the WooCommerce product schema.
+	 * Report only Media Library attachments in WooCommerce's `images` field.
+	 *
+	 * The plugin normally reports the product's own ID as its featured image and hides Media Library
+	 * gallery images behind external ones. In `images` that makes a read-then-write request fail on
+	 * the product ID or drop attachments, so external images are reported only in this class's fields.
+	 *
+	 * @param WP_REST_Response|WP_Error|mixed $response Result to send to the client.
+	 * @param array                           $handler  Route handler.
+	 * @param WP_REST_Request                 $request  Request.
+	 * @return WP_REST_Response|WP_Error|mixed
+	 */
+	public function use_native_image_ids( $response, $handler, $request ) {
+		global $harikrutfiwu;
+		if ( isset( $harikrutfiwu->common ) && preg_match( self::NATIVE_IMAGES_ROUTE, $request->get_route() ) ) {
+			$this->suspended_requests[ spl_object_id( $request ) ] = $harikrutfiwu->common->harikrutfiwu_use_external_image_ids( false );
+		}
+		return $response;
+	}
+
+	/**
+	 * Restore external image IDs after a WooCommerce product request.
+	 *
+	 * @param WP_REST_Response|WP_Error|mixed $response Result to send to the client.
+	 * @param array                           $handler  Route handler.
+	 * @param WP_REST_Request                 $request  Request.
+	 * @return WP_REST_Response|WP_Error|mixed
+	 */
+	public function restore_external_image_ids( $response, $handler, $request ) {
+		global $harikrutfiwu;
+		$request_id = spl_object_id( $request );
+		if ( array_key_exists( $request_id, $this->suspended_requests ) ) {
+			$harikrutfiwu->common->harikrutfiwu_use_external_image_ids( $this->suspended_requests[ $request_id ] );
+			unset( $this->suspended_requests[ $request_id ] );
+		}
+		return $response;
+	}
+
+	/**
+	 * Save the fields sent to the core /wp/v2/product route.
+	 *
+	 * The route has already rejected invalid values through the fields' sanitize callbacks.
+	 *
+	 * @param WP_Post         $post    Saved product post.
+	 * @param WP_REST_Request $request Request.
+	 */
+	public function save_core_product_fields( $post, $request ) {
+		if ( ! $request->has_param( self::FEATURED_FIELD ) && ! $request->has_param( self::GALLERY_FIELD ) ) {
+			return;
+		}
+		$product = function_exists( 'wc_get_product' ) ? wc_get_product( $post->ID ) : null;
+		if ( ! $product ) {
+			return;
+		}
+		$product = $this->prepare_product( $product, $request );
+		if ( ! is_wp_error( $product ) ) {
+			$product->save();
+		}
+	}
+
+	/**
+	 * Expose both fields in the product schema of the WooCommerce and core REST routes.
 	 */
 	public function register_fields() {
 		if ( ! class_exists( 'WooCommerce' ) ) {

@@ -177,12 +177,11 @@ class HARIKRUTFIWU_REST {
 			}
 		}
 
-		// Leave dimensions unknown for new URLs so API requests need no remote image lookup.
-		$dimensions = array(
-			'width'  => 0,
-			'height' => 0,
-		);
-
+		/*
+		 * New URLs are saved without width and height so the plugin looks up their real size
+		 * the first time the image is displayed, as it does for URLs saved by older versions.
+		 * Unchanged URLs keep the dimensions already stored for them.
+		 */
 		if ( '' === $featured_url ) {
 			$product->delete_meta_data( '_harikrutfiwu_url' );
 			$product->delete_meta_data( '_harikrutfiwu_alt' );
@@ -190,12 +189,9 @@ class HARIKRUTFIWU_REST {
 			$product->delete_meta_data( '_knawatfibu_alt' );
 		} elseif ( null !== $featured_url ) {
 			$old_image = $this->get_featured_meta( $product->get_id() );
-			$old_url   = $old_image['img_url'] ?? '';
-			$image     = array( 'img_url' => $featured_url );
-			if ( $old_url === $featured_url ) {
-				$image = $old_image;
+			if ( ( $old_image['img_url'] ?? '' ) !== $featured_url ) {
+				$product->update_meta_data( '_harikrutfiwu_url', $featured_url );
 			}
-			$product->update_meta_data( '_harikrutfiwu_url', $image + $dimensions );
 		}
 
 		if ( array() === $gallery_urls ) {
@@ -205,8 +201,7 @@ class HARIKRUTFIWU_REST {
 			$old_images = array_column( $this->get_gallery_meta( $product->get_id() ), null, 'url' );
 			$gallery    = array();
 			foreach ( $gallery_urls as $url ) {
-				$image     = $old_images[ $url ] ?? array( 'url' => $url );
-				$gallery[] = $image + $dimensions;
+				$gallery[] = $old_images[ $url ] ?? array( 'url' => $url );
 			}
 			$product->update_meta_data( HARIKRUTFIWU_WCGALLARY, $gallery );
 		}

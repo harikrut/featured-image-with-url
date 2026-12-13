@@ -42,11 +42,11 @@ class HARIKRUTFIWU_Common {
 	private $next_gallery_image_id = 2147483647;
 
 	/**
-	 * Highest post ID in the database, read once per request.
+	 * Highest post ID of each posts table (one per site on multisite), read once per request.
 	 *
-	 * @var int|null
+	 * @var array
 	 */
-	private $highest_post_id = null;
+	private $highest_post_ids = array();
 
 	/**
 	 * Whether external images are reported through WooCommerce image IDs.
@@ -543,13 +543,14 @@ class HARIKRUTFIWU_Common {
 	 */
 	private function harikrutfiwu_reserve_gallery_image_id() {
 		global $wpdb;
-		if ( null === $this->highest_post_id ) {
+		if ( ! isset( $this->highest_post_ids[ $wpdb->posts ] ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One indexed lookup per request; the result is kept on this object.
-			$this->highest_post_id = (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts}" );
+			$this->highest_post_ids[ $wpdb->posts ] = (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts}" );
 		}
+		$highest_post_id = $this->highest_post_ids[ $wpdb->posts ];
 		do {
 			$image_id = $this->next_gallery_image_id--;
-		} while ( $image_id <= $this->highest_post_id && get_post( $image_id ) );
+		} while ( $image_id <= $highest_post_id && get_post( $image_id ) );
 		return $image_id;
 	}
 

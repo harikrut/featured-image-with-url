@@ -481,7 +481,8 @@ class HARIKRUTFIWU_Common {
 			}
 		}
 
-		// Normalize legacy URL lists without requesting the remote images.
+		// Normalize legacy URL lists.
+		$need_update = false;
 		if ( is_string( $gallary_images ) && '' !== $gallary_images ) {
 			$gallary_images = array_map(
 				static function ( $url ) {
@@ -489,7 +490,22 @@ class HARIKRUTFIWU_Common {
 				},
 				explode( ',', $gallary_images )
 			);
-			update_post_meta( $post_id, HARIKRUTFIWU_WCGALLARY, $gallary_images );
+			$need_update    = true;
+		}
+
+		// Look up the real size of images saved without one the first time they are read, and keep it.
+		if ( is_array( $gallary_images ) ) {
+			foreach ( $gallary_images as $key => $gallary_image ) {
+				if ( is_array( $gallary_image ) && ! isset( $gallary_image['width'] ) && ! empty( $gallary_image['url'] ) ) {
+					$imagesizes                       = $this->get_image_sizes( $gallary_image['url'] );
+					$gallary_images[ $key ]['width']  = isset( $imagesizes[0] ) ? $imagesizes[0] : '';
+					$gallary_images[ $key ]['height'] = isset( $imagesizes[1] ) ? $imagesizes[1] : '';
+					$need_update                      = true;
+				}
+			}
+			if ( $need_update ) {
+				update_post_meta( $post_id, HARIKRUTFIWU_WCGALLARY, $gallary_images );
+			}
 		}
 		return $gallary_images;
 	}

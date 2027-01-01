@@ -177,7 +177,7 @@ class HARIKRUTFIWU_Admin {
 			if ( ! empty( $image_url ) ) {
 				if ( 'product' === get_post_type( $post_id ) ) {
 					$img_url = get_post_meta( $post_id, $this->image_meta_url, true );
-					if ( is_array( $img_url ) && isset( $img_url['img_url'], $img_url['width'], $img_url['height'] ) && $image_url === $img_url['img_url'] ) {
+					if ( is_array( $img_url ) && isset( $img_url['img_url'] ) && ! empty( $img_url['width'] ) && ! empty( $img_url['height'] ) && $image_url === $img_url['img_url'] ) {
 							$image_url = array(
 								'img_url' => $image_url,
 								'width'   => $img_url['width'],
@@ -226,10 +226,9 @@ class HARIKRUTFIWU_Admin {
 						$gallary_image        = array();
 						$gallary_image['url'] = $harikrutfiwu_gallary['url'];
 
-						if ( isset( $old_images[ $gallary_image['url'] ]['width'] ) && '' !== $old_images[ $gallary_image['url'] ]['width'] ) {
-							$gallary_image['width']  = isset( $old_images[ $gallary_image['url'] ]['width'] ) ? $old_images[ $gallary_image['url'] ]['width'] : '';
-							$gallary_image['height'] = isset( $old_images[ $gallary_image['url'] ]['height'] ) ? $old_images[ $gallary_image['url'] ]['height'] : '';
-
+						if ( ! empty( $old_images[ $gallary_image['url'] ]['width'] ) && ! empty( $old_images[ $gallary_image['url'] ]['height'] ) ) {
+							$gallary_image['width']  = $old_images[ $gallary_image['url'] ]['width'];
+							$gallary_image['height'] = $old_images[ $gallary_image['url'] ]['height'];
 						} else {
 							$imagesizes              = $harikrutfiwu->common->get_image_sizes( $harikrutfiwu_gallary['url'] );
 							$gallary_image['width']  = isset( $imagesizes[0] ) ? $imagesizes[0] : '';
@@ -284,9 +283,25 @@ class HARIKRUTFIWU_Admin {
 		}
 		$image_meta['img_alt'] = $img_alt;
 		if ( ( 'product_variation' === get_post_type( $post_id ) || 'product' === get_post_type( $post_id ) ) && $is_single_page ) {
-			// Use saved dimensions or let the renderer use its local size fallback.
-			$image_meta['width']  = $img_url['width'] ?? 0;
-			$image_meta['height'] = $img_url['height'] ?? 0;
+			if ( is_array( $img_url ) && isset( $img_url['width'] ) ) {
+				$image_meta['width']  = $img_url['width'];
+				$image_meta['height'] = $img_url['height'] ?? '';
+			} elseif ( ! empty( $image_meta['img_url'] ) ) {
+				// Look up the real size the first time the image is displayed and keep it.
+				global $harikrutfiwu;
+				$imagesize            = $harikrutfiwu->common->get_image_sizes( $image_meta['img_url'] );
+				$image_meta['width']  = isset( $imagesize[0] ) ? $imagesize[0] : '';
+				$image_meta['height'] = isset( $imagesize[1] ) ? $imagesize[1] : '';
+				update_post_meta(
+					$post_id,
+					$this->image_meta_url,
+					array(
+						'img_url' => $image_meta['img_url'],
+						'width'   => $image_meta['width'],
+						'height'  => $image_meta['height'],
+					)
+				);
+			}
 		}
 		return $image_meta;
 	}
@@ -569,7 +584,7 @@ class HARIKRUTFIWU_Admin {
 			$image_url = isset( $_POST['harikrutfiwu_pvar_url'][ $variation_id ] ) ? esc_url_raw( wp_unslash( $_POST['harikrutfiwu_pvar_url'][ $variation_id ] ) ) : '';
 			if ( ! empty( $image_url ) ) {
 				$img_url = get_post_meta( $variation_id, $this->image_meta_url, true );
-				if ( is_array( $img_url ) && isset( $img_url['img_url'], $img_url['width'], $img_url['height'] ) && $image_url === $img_url['img_url'] ) {
+				if ( is_array( $img_url ) && isset( $img_url['img_url'] ) && ! empty( $img_url['width'] ) && ! empty( $img_url['height'] ) && $image_url === $img_url['img_url'] ) {
 						$image_url = array(
 							'img_url' => $image_url,
 							'width'   => $img_url['width'],

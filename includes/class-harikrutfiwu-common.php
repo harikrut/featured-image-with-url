@@ -347,6 +347,9 @@ class HARIKRUTFIWU_Common {
 			if ( class_exists( 'WP_HTML_Tag_Processor' ) && $html ) {
 				$processor = new WP_HTML_Tag_Processor( $html );
 				if ( $processor->next_tag( 'IMG' ) && $processor->get_attribute( 'src' ) === $image_url ) {
+					// Core fills these in from the registered image size, not from the external image.
+					$processor->remove_attribute( 'width' );
+					$processor->remove_attribute( 'height' );
 					$processor->set_attribute( 'alt', $image_data['img_alt'] ?? '' );
 					$processor->add_class( 'external-img' );
 					$processor->add_class( 'wp-post-image' );

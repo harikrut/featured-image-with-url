@@ -32,6 +32,6 @@ jobs:
         working-directory: ${{ github.event.repository.name }}
 
       - name: Run plugin check
-        uses: wordpress/plugin-check-action@ec9b3fe9beaa76bcc4510b7ba2cb5855a5f80f3f #v1.1.4
+        uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
         with:
           build-dir: ${{ github.event.repository.name }}

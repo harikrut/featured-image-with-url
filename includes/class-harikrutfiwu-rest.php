@@ -270,6 +270,9 @@ class HARIKRUTFIWU_REST {
 			$old_image = $this->get_featured_meta( $product->get_id() );
 			if ( ( $old_image['img_url'] ?? '' ) !== $featured_url ) {
 				$product->update_meta_data( '_harikrutfiwu_url', $featured_url );
+				// The saved alt text describes the previous image.
+				$product->delete_meta_data( '_harikrutfiwu_alt' );
+				$product->delete_meta_data( '_knawatfibu_alt' );
 			}
 		}
 

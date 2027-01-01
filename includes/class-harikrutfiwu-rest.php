@@ -147,7 +147,7 @@ class HARIKRUTFIWU_REST {
 	 * @param WP_REST_Request $request Request.
 	 */
 	public function save_core_product_fields( $post, $request ) {
-		if ( ! $request->has_param( self::FEATURED_FIELD ) && ! $request->has_param( self::GALLERY_FIELD ) ) {
+		if ( ! $this->is_enabled() || ( ! $request->has_param( self::FEATURED_FIELD ) && ! $request->has_param( self::GALLERY_FIELD ) ) ) {
 			return;
 		}
 		$product = function_exists( 'wc_get_product' ) ? wc_get_product( $post->ID ) : null;
@@ -161,10 +161,22 @@ class HARIKRUTFIWU_REST {
 	}
 
 	/**
+	 * Whether external images are enabled for products in the plugin settings.
+	 *
+	 * While they are disabled the fields are not registered, read or saved, as in the product editor.
+	 *
+	 * @return bool
+	 */
+	private function is_enabled() {
+		global $harikrutfiwu;
+		return isset( $harikrutfiwu->common ) && ! $harikrutfiwu->common->harikrutfiwu_is_disallow_posttype( 'product' );
+	}
+
+	/**
 	 * Expose both fields in the product schema of the WooCommerce and core REST routes.
 	 */
 	public function register_fields() {
-		if ( ! class_exists( 'WooCommerce' ) ) {
+		if ( ! class_exists( 'WooCommerce' ) || ! $this->is_enabled() ) {
 			return;
 		}
 
@@ -205,6 +217,10 @@ class HARIKRUTFIWU_REST {
 	 * @return WP_REST_Response
 	 */
 	public function prepare_response( $response, $product, $request ) {
+		if ( ! $this->is_enabled() ) {
+			return $response;
+		}
+
 		$data       = $response->get_data();
 		$fields     = wp_parse_list( $request->get_param( '_fields' ) ?? '' );
 		$product_id = $product instanceof WP_Post ? $product->ID : $product->get_id();
@@ -236,7 +252,7 @@ class HARIKRUTFIWU_REST {
 	 * @return WC_Product|WP_Error
 	 */
 	public function prepare_product( $product, $request ) {
-		if ( is_wp_error( $product ) ) {
+		if ( is_wp_error( $product ) || ! $this->is_enabled() ) {
 			return $product;
 		}
 

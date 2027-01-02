@@ -11,7 +11,6 @@
  * Text Domain:       featured-image-with-url
  * Requires at least: 6.0
  * Requires PHP:      7.4
- * Tested up to:      7.2
  *
  * @package     HARIKRUTFIWU
  * @author      Harikrut Technolab <harikruttech@gmail.com>

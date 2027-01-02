@@ -319,6 +319,7 @@ class HARIKRUTFIWU_REST {
 		$product = $this->prepare_product( $product, $request );
 		if ( is_wp_error( $product ) ) {
 			$error_data = $product->get_error_data();
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Returned as a JSON REST error, not printed as HTML.
 			throw new WC_REST_Exception( $product->get_error_code(), $product->get_error_message(), $error_data['status'] ?? 400 );
 		}
 		return $product;
